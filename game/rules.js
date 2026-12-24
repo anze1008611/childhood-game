@@ -40,6 +40,9 @@ export function pull(shape, { t, dr, dh }) {
   return { r, h };
 }
 
+// 泥的钝感：手指移动 1，泥只动这么多。数字越小越钝。
+export const FEEL = { side: .5, up: .6 };
+
 // 手指很难划得笔直：明显偏横或偏竖时，只留主方向。
 export function steady(dx, dy) {
   const x = Math.abs(dx), y = Math.abs(dy);

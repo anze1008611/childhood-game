@@ -64,7 +64,7 @@ function grooves() { // 手指留下的横向细纹和泥点
 function room(renderer) { // 供瓷面反光用的小房间：一扇大窗、一盏暖灯
   const s = new T.Scene(), box = new T.BoxGeometry(1, 1, 1);
   const add = (color, k, pos, size, side) => { const m = new T.Mesh(box, new T.MeshBasicMaterial({ color: new T.Color(color).multiplyScalar(k), side })); m.position.set(...pos); m.scale.set(...size); s.add(m); };
-  add('#7d948b', .55, [0, 0, 0], [12, 9, 12], T.BackSide);
+  add('#b39a72', .55, [0, 0, 0], [12, 9, 12], T.BackSide);
   add('#4b3128', .5, [0, -4.3, 0], [11.8, .2, 11.8]);
   for (const x of [-1.1, 1.1]) for (const y of [.2, 2.4]) add('#f3fbff', 9, [-5.8, 1 + y, x + 2], [.1, 1.9, 1.9]);
   add('#ffd9a8', 5, [5.6, 2.6, 2.5], [.1, 1.4, 2.6]);
@@ -162,7 +162,8 @@ export function createView(canvas) {
   function frame(now) {
     requestAnimationFrame(frame);
     const dt = Math.min(.05, (now - last) / 1000 || 0); last = now;
-    const k = 1 - Math.exp(-dt * 24);
+    // 泥有分量：形状稍慢半拍跟上手指
+    const k = 1 - Math.exp(-dt * 13);
     let moving = Math.abs(target.h - shown.h);
     shown.h += (target.h - shown.h) * k;
     for (let i = 0; i < RINGS; i++) { const d = target.r[i] - shown.r[i]; shown.r[i] += d * k; moving += Math.abs(d); }

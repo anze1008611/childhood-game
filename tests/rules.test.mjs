@@ -37,6 +37,11 @@ test('猛拉乱划也不越界、不出尖刺', () => {
   valid(R.pull(s, { t: NaN, dr: NaN, dh: Infinity }));
 });
 
+test('配乐每段都是整整 16 拍，只用五声音阶', async () => {
+  const { PHRASES } = await import('../game/music.js');
+  for (const p of PHRASES) { assert.equal(p.reduce((s, n) => s + n[1], 0), 16); p.forEach(([m]) => assert.ok([2, 4, 6, 9, 11].includes(m % 12))); }
+});
+
 test('主要横着划时，不会顺带改变高度', () => {
   const [x, y] = R.steady(10, 2);
   assert.equal(x, 10); assert.equal(y, 0);

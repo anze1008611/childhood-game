@@ -35,7 +35,7 @@ canvas.addEventListener('pointermove', e => {
   if (!finger || e.pointerId !== finger.id) return;
   if (state.stage === 'paint') return drawAt(view.touch(e.clientX, e.clientY).t);
   const p = view.onPlane(e.clientX, e.clientY, finger.z), dx = p.x - finger.x, dy = p.y - finger.y;
-  if (!finger.moved && Math.hypot(dx, dy) < .02) return;
+  if (!finger.moved && Math.hypot(dx, dy) < .035) return;
   // 用最近一小段的走向判断是横是竖，避免抖动
   finger.vx = finger.vx * .7 + dx; finger.vy = finger.vy * .7 + dy;
   const [mx, my] = R.steady(finger.vx, finger.vy);
@@ -43,7 +43,7 @@ canvas.addEventListener('pointermove', e => {
   // 一次移动太大时拆成小步，快划也平顺
   const n = Math.min(12, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / .05)) || 1;
   let s = state.shape;
-  for (let i = 1; i <= n; i++) s = R.pull(s, { t: (finger.y + dy * i / n) / s.h, dr: mx ? dx * finger.side / n : 0, dh: my ? dy / n : 0 });
+  for (let i = 1; i <= n; i++) s = R.pull(s, { t: (finger.y + dy * i / n) / s.h, dr: mx ? dx * finger.side * R.FEEL.side / n : 0, dh: my ? dy * R.FEEL.up / n : 0 });
   finger.x = p.x; finger.y = p.y;
   state = { ...state, shape: s };
   show(); sound.clay(Math.hypot(dx, dy) * 4);
@@ -181,7 +181,10 @@ shop.addEventListener('click', e => { if (e.target === shop) shop.close(); });
 let muted = false; try { muted = localStorage.getItem('pottery-mute') === '1'; } catch { /* 不记也行 */ }
 const mute = () => { $('mute').setAttribute('aria-pressed', muted); $('mute').setAttribute('aria-label', muted ? '打开声音' : '关闭声音'); sound.mute(muted); };
 $('mute').onclick = () => { muted = !muted; sound.start(); mute(); try { localStorage.setItem('pottery-mute', muted ? '1' : '0'); } catch { /* 不记也行 */ } };
+let quiet = false; try { quiet = localStorage.getItem('pottery-tune') === '0'; } catch { /* 不记也行 */ }
+const tune = () => { $('tune').setAttribute('aria-pressed', quiet); $('tune').setAttribute('aria-label', quiet ? '打开配乐' : '关闭配乐'); sound.music(!quiet); };
+$('tune').onclick = () => { quiet = !quiet; tune(); sound.start(); try { localStorage.setItem('pottery-tune', quiet ? '0' : '1'); } catch { /* 不记也行 */ } };
 document.addEventListener('visibilitychange', () => sound.pause(document.hidden));
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 
-mute(); show(); view.snap(); render();
+mute(); tune(); show(); view.snap(); render();

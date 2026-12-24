@@ -1,5 +1,6 @@
 // 全部音效由代码生成。第一次触摸之后才能出声（浏览器的规定）。
-let ac, out, noise, hum, squish, on = true;
+import { createMusic } from './music.js';
+let tune, playing = true, ac, out, noise, hum, squish, on = true;
 function start() {
   if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
   const A = window.AudioContext || window.webkitAudioContext;
@@ -7,6 +8,7 @@ function start() {
   ac = new A(); out = ac.createGain(); out.gain.value = on ? .7 : 0; out.connect(ac.destination);
   noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
   const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  tune = createMusic(ac, out); tune.play(playing);
   hum = loop('lowpass', 130, 1); squish = loop('bandpass', 520, 1.4);
 }
 function loop(type, freq, q) {
@@ -29,8 +31,9 @@ const safe = f => (...a) => { if (ac) f(...a); };
 export const sound = {
   start,
   mute(m) { on = !m; if (out) out.gain.setTargetAtTime(on ? .7 : 0, ac.currentTime, .03); },
+  music(p) { playing = p; tune?.play(p); },
   pause: safe(p => p ? ac.suspend() : ac.resume()),
-  wheel: safe(v => hum.g.gain.setTargetAtTime(v ? .3 : 0, ac.currentTime, .3)),
+  wheel: safe(v => hum.g.gain.setTargetAtTime(v ? .16 : 0, ac.currentTime, .3)),
   clay: safe(v => { squish.g.gain.setTargetAtTime(Math.min(.35, v), ac.currentTime, .04); squish.f.frequency.setTargetAtTime(380 + v * 1200, ac.currentTime, .05); }),
   tap: safe(() => { tone(1500, 0, .07, .08); }),
   brush: safe(() => puff(2600, 0, .16, .16)),

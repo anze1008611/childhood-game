@@ -7,7 +7,7 @@ import path from 'node:path';
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 
 const root = path.resolve(import.meta.dirname, '../game'), part = process.argv[2] || '1', shots = process.argv[3];
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 const server = http.createServer(async (q, r) => {
   const f = path.join(root, q.url === '/' ? 'index.html' : path.normalize(q.url.split('?')[0]));
   try { const b = await readFile(f); r.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'text/plain' }).end(b); } catch { r.writeHead(404).end(); }
