@@ -63,7 +63,7 @@ function grooves() { // 手指留下的横向细纹和泥点
 
 function room(renderer) { // 供瓷面反光用的小房间：一扇大窗、一盏暖灯
   const s = new T.Scene(), box = new T.BoxGeometry(1, 1, 1);
-  const add = (color, k, pos, size, side) => { const m = new T.Mesh(box, new T.MeshBasicMaterial({ color: new T.Color(color).multiplyScalar(k), side })); m.position.set(...pos); m.scale.set(...size); s.add(m); };
+  const add = (color, k, pos, size, side = T.DoubleSide) => { const m = new T.Mesh(box, new T.MeshBasicMaterial({ color: new T.Color(color).multiplyScalar(k), side })); m.position.set(...pos); m.scale.set(...size); s.add(m); };
   add('#b39a72', .55, [0, 0, 0], [12, 9, 12], T.BackSide);
   add('#4b3128', .5, [0, -4.3, 0], [11.8, .2, 11.8]);
   for (const x of [-1.1, 1.1]) for (const y of [.2, 2.4]) add('#f3fbff', 9, [-5.8, 1 + y, x + 2], [.1, 1.9, 1.9]);

@@ -24,15 +24,18 @@ const show = () => view.set(state, fired(), live ? [...state.strokes, live] : st
 /* ---------- 手指 ---------- */
 canvas.addEventListener('pointerdown', e => {
   sound.start(); sound.wheel(state.stage === 'shape');
-  if (finger || busy || state.stage === 'sell') return; // 第二根手指不算
+  if (busy || state.stage === 'sell') return;
+  if (finger && !e.isPrimary) return; // 第二根手指不算
+  if (finger) lift({ pointerId: finger.id }); // 上一次松手没收到（拖出窗口、切走了），在这里补上
   const p = view.touch(e.clientX, e.clientY);
-  if (Math.abs(p.x) > p.r + .55 || p.y < -.3 || p.y > state.shape.h + .4) return;
+  if (state.stage === 'paint' && (Math.abs(p.x) > p.r + .55 || p.y < -.3 || p.y > state.shape.h + .4)) return;
   finger = { id: e.pointerId, z: p.z, side: p.x < 0 ? -1 : 1, x: p.x, y: p.y, from: state.shape, moved: false, vx: 0, vy: 0 };
   try { canvas.setPointerCapture(e.pointerId); } catch { /* 手指已经离开 */ }
   if (state.stage === 'paint') drawAt(p.t, true);
 });
 canvas.addEventListener('pointermove', e => {
   if (!finger || e.pointerId !== finger.id) return;
+  if (e.pointerType === 'mouse' && !e.buttons) return lift(e); // 鼠标其实已经松开
   if (state.stage === 'paint') return drawAt(view.touch(e.clientX, e.clientY).t);
   const p = view.onPlane(e.clientX, e.clientY, finger.z), dx = p.x - finger.x, dy = p.y - finger.y;
   if (!finger.moved && Math.hypot(dx, dy) < .035) return;
@@ -186,5 +189,7 @@ const tune = () => { $('tune').setAttribute('aria-pressed', quiet); $('tune').se
 $('tune').onclick = () => { quiet = !quiet; tune(); sound.start(); try { localStorage.setItem('pottery-tune', quiet ? '0' : '1'); } catch { /* 不记也行 */ } };
 document.addEventListener('visibilitychange', () => sound.pause(document.hidden));
 canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+addEventListener('blur', () => { if (finger) lift({ pointerId: finger.id }); });
 
 mute(); tune(); show(); view.snap(); render();

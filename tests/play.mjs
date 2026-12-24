@@ -93,6 +93,18 @@ await page.reload(); await page.waitForTimeout(800); await page.getByRole('butto
 await page.setViewportSize({ width: 360, height: 600 }); await page.waitForTimeout(500); await shot('9-small');
 assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 
+// 电脑上用鼠标：能拖动；松手消息丢了，下一次照样能拖；声音坏了也能拖
+const desk = await browser.newContext({ viewport: { width: 1366, height: 768 } }), p3 = await desk.newPage();
+p3.on('pageerror', e => errors.push(e.message));
+await p3.addInitScript(() => { AudioContext.prototype.createConvolver = () => { throw new Error('声音坏了'); }; });
+await p3.goto(url); await p3.waitForTimeout(800);
+const b3 = await p3.locator('#scene').boundingBox(), mx = b3.x + b3.width / 2, my = b3.y + b3.height * .68;
+const wide = () => p3.evaluate(() => Math.max(...JSON.parse(localStorage.getItem('pottery-save')).shape.r));
+const mouse = async () => { await p3.mouse.move(mx + 60, my); await p3.mouse.down(); await p3.mouse.move(mx + 120, my, { steps: 12 }); await p3.mouse.up(); };
+await mouse(); const w1 = await wide(); assert.ok(w1 > .75, '鼠标应能拖动');
+await p3.evaluate(([x, y]) => document.getElementById('scene').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 77, pointerType: 'mouse', isPrimary: true, clientX: x, clientY: y })), [mx, my]);
+await mouse(); assert.ok(await wide() > w1 + .05, '丢了一次松手后仍应能拖动');
+
 // 换了一个浏览器：本机没有存档，应取回云端那份，并继续往云端写
 const other = await browser.newContext(devices['Pixel 7']), p2 = await other.newPage();
 p2.on('pageerror', e => errors.push(e.message));

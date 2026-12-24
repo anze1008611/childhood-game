@@ -1,7 +1,8 @@
 // 全部音效由代码生成。第一次触摸之后才能出声（浏览器的规定）。
 import { createMusic } from './music.js';
 let tune, playing = true, ac, out, noise, hum, squish, on = true;
-function start() {
+function start() { try { open(); } catch { /* 没有声音也要能玩 */ } }
+function open() {
   if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
   const A = window.AudioContext || window.webkitAudioContext;
   if (!A) return;
@@ -27,7 +28,7 @@ function puff(freq, at, len, vol) {
   s.buffer = noise; f.type = 'bandpass'; f.frequency.value = freq; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + len);
   s.connect(f).connect(g).connect(out); s.start(t, Math.random()); s.stop(t + len + .05);
 }
-const safe = f => (...a) => { if (ac) f(...a); };
+const safe = f => (...a) => { try { if (ac) f(...a); } catch { /* 没有声音也要能玩 */ } };
 export const sound = {
   start,
   mute(m) { on = !m; if (out) out.gain.setTargetAtTime(on ? .7 : 0, ac.currentTime, .03); },
