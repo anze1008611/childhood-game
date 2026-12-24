@@ -102,6 +102,18 @@ export function createView(canvas) {
   const stand = new T.Mesh(new T.CylinderGeometry(.42, .55, 1.4, 48), new T.MeshStandardMaterial({ color: '#3b5a54', roughness: .5 })); stand.position.y = -.85;
   const turn = new T.Group(); turn.add(pot, wheel); scene.add(turn, stand);
 
+  // 照着捏的红色虚线
+  const guide = new T.Mesh(new T.BufferGeometry(), new T.MeshBasicMaterial({ color: '#c22f1a', transparent: true, opacity: .85, depthTest: false, side: T.DoubleSide }));
+  guide.visible = false; guide.renderOrder = 9; scene.add(guide);
+  function trace({ r, h }) {
+    const p = [], W = .014, at = i => [r[i], h * i / (RINGS - 1)];
+    const quad = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l * W, ny = (b[0] - a[0]) / l * W;
+      for (const s of [1, -1]) for (const [q, k] of [[a, 1], [b, 1], [b, -1], [a, 1], [b, -1], [a, -1]]) p.push((q[0] + nx * k) * s, q[1] + ny * k, 0); };
+    for (let i = 0; i < RINGS - 1; i++) if (i % 4 < 3) quad(at(i), at(i + 1));
+    for (let x = 0; x < r[RINGS - 1]; x += .12) quad([x, h], [Math.min(x + .07, r[RINGS - 1]), h]);
+    guide.geometry.dispose(); guide.geometry = new T.BufferGeometry(); guide.geometry.setAttribute('position', new T.BufferAttribute(new Float32Array(p), 3)); guide.frustumCulled = false;
+  }
+
   let target = newLump(), shown = newLump(), speed = 4.5, spin = 4.5, slide = 0, slideTo = 0, glow = 0, dirty = true, stale = true, clay = byId.plain, fired = false, strokes = [];
 
   function repaint() {
@@ -118,7 +130,7 @@ export function createView(canvas) {
     outM.metalness = gold ? 1 : 0;
     if (was !== gold) outM.needsUpdate = true;
     inM.color.set(fired ? clay.fired : clay.wet);
-    const matte = clay.id === 'purple';
+    const matte = !!clay.matte;
     for (const m of [outM, inM]) {
       m.roughness = fired ? (matte ? .5 : .3) : .42; m.clearcoat = fired ? (matte ? .25 : .9) : .35; m.clearcoatRoughness = fired ? .06 : .3; m.bumpScale = fired ? .5 : 2.6;
     }
@@ -188,9 +200,26 @@ export function createView(canvas) {
     },
     snap() { shown = { r: target.r.slice(), h: target.h }; dirty = true; },
     spin(v) { spin = v; },
+    guide(shape) { guide.visible = !!shape; if (shape) trace(shape); },
     heat() { glow = 1.6; },
     leave() { slideTo = 5; },
     enter() { slide = -5; slideTo = 0; },
-    shown: () => shown,
+    // 给收藏的作品拍一张小照片：借用同一个场景，拍完立刻复原
+    photo(p, w, h) {
+      const was = { target, shown, clay, fired, strokes, x: turn.position.x, y: turn.rotation.y, glow: outM.emissiveIntensity, size: [canvas.clientWidth, canvas.clientHeight] };
+      const cam = camera.position.clone(), aspect = camera.aspect, ratio = renderer.getPixelRatio();
+      target = shown = p.shape; clay = byId[p.clay]; fired = true; strokes = p.strokes;
+      lathe(outG, shown.r.map((r, i) => [r, shown.h * i / (RINGS - 1)])); lathe(inG, insidePts(shown)); repaint();
+      const lines = guide.visible; guide.visible = wheel.visible = stand.visible = false; turn.position.x = 0; turn.rotation.y = .4; outM.emissiveIntensity = inM.emissiveIntensity = 0;
+      const tall = Math.max(p.shape.h + .5, (Math.max(...p.shape.r) * 2 + .3) * h / w), d = tall / (2 * Math.tan(camera.fov * Math.PI / 360));
+      camera.aspect = w / h; camera.position.set(0, p.shape.h / 2 + Math.sin(TILT) * d, Math.cos(TILT) * d); camera.lookAt(0, p.shape.h / 2, 0); camera.updateProjectionMatrix();
+      renderer.setPixelRatio(1); renderer.setSize(w, h, false); renderer.render(scene, camera);
+      const out = document.createElement('canvas'); out.width = w; out.height = h; out.getContext('2d').drawImage(canvas, 0, 0);
+      ({ target, shown, clay, fired, strokes } = was);
+      guide.visible = lines; wheel.visible = stand.visible = true; turn.position.x = was.x; turn.rotation.y = was.y; outM.emissiveIntensity = inM.emissiveIntensity = was.glow;
+      camera.aspect = aspect; camera.position.copy(cam); resize(); renderer.setPixelRatio(ratio); renderer.setSize(...was.size, false);
+      lathe(outG, shown.r.map((r, i) => [r, shown.h * i / (RINGS - 1)])); lathe(inG, insidePts(shown)); repaint(); renderer.render(scene, camera);
+      return out;
+    },
   };
 }

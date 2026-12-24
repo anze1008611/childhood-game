@@ -1,5 +1,5 @@
 // 存档。每次改动立刻写进本机；在试玩页面里再抄一份到用户自己的私人空间，换个浏览器也能接着玩。
-import { load } from './rules.js';
+import { load, pack } from './rules.js';
 const KEY = 'pottery-save';
 const readLocal = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
 let doc, latest, writing = false;
@@ -20,7 +20,7 @@ export function openStore(onCloud) {
   })().catch(() => {});
   return mine;
 }
-function writeLocal(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); return true; } catch { return false; } }
+function writeLocal(s) { try { localStorage.setItem(KEY, pack(s)); return true; } catch { return false; } }
 export function save(s) {
   latest = { ...s, at: Math.max(Date.now(), s.at + 1) };
   writeLocal(latest); push();
@@ -30,7 +30,7 @@ async function push() {
   if (!doc || writing || !latest) return;
   writing = true;
   const s = latest;
-  try { await doc.set({ state: JSON.stringify(s) }); } catch { /* 本机那份还在 */ }
+  try { await doc.set({ state: pack(s) }); } catch { /* 本机那份还在 */ }
   await new Promise(r => setTimeout(r, 1500));
   writing = false;
   if (latest !== s) push();

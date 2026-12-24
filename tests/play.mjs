@@ -1,4 +1,4 @@
-// 模拟手机，用触摸走完一整圈。分两半，可以同时跑。用法：node tests/play.mjs 1|2 [截图目录]
+// 模拟手机，用触摸走完一整圈。分三段，可以同时跑。用法：node tests/play.mjs 1|2|3 [截图目录]
 import http from 'node:http';
 import { createRequire } from 'node:module';
 import { readFile, mkdir } from 'node:fs/promises';
@@ -7,7 +7,7 @@ import path from 'node:path';
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 
 const root = path.resolve(import.meta.dirname, '../game'), part = process.argv[2] || '1', shots = process.argv[3];
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2' };
 const server = http.createServer(async (q, r) => {
   const f = path.join(root, q.url === '/' ? 'index.html' : path.normalize(q.url.split('?')[0]));
   try { const b = await readFile(f); r.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'text/plain' }).end(b); } catch { r.writeHead(404).end(); }
@@ -59,19 +59,60 @@ assert.equal(await page.locator('[aria-current]').textContent(), '烧制'); awai
 await page.reload(); await page.waitForTimeout(1200); // 烧到一半关掉
 s = await saved(); assert.equal(s.stage, 'paint'); await stage('paint'); await shot('4-fired');
 
-const spot = async f => { await touch('touchStart', [cx, at(f)]); await touch('touchEnd'); };
-await press('赭石'); await drag(cx, at(.62), cx, at(.72)); 
+const b2 = await page.locator('#scene').boundingBox(), on = f => b2.y + b2.height * f;
+const spot = async f => { await touch('touchStart', [cx, on(f)]); await touch('touchEnd'); };
+await press('赭石'); await drag(cx, on(.7), cx, on(.8)); 
 await press('钴蓝'); await press('弦纹'); await spot(.52);
 s = await saved(); assert.equal(s.strokes.length, 2); assert.equal(s.strokes[1].pattern, 'lines');
 await spot(.4); await press('撤销'); assert.equal((await saved()).strokes.length, 2);
 await page.waitForTimeout(400); await shot('5-painted');
 
 await press('拿去卖'); await page.waitForTimeout(300); await shot('6-bill');
-const total = +(await page.locator('.sale').textContent()).match(/\d+/)[0];
 await page.evaluate(() => { const b = document.querySelector('.sale'); b.click(); b.click(); b.click(); });
-await stage('shape'); s = await saved(); assert.equal(s.money, total, '连点只能得一次钱'); assert.equal(s.sold, 1);
+await page.waitForTimeout(1500); await shot('6b-bidding');
+assert.equal(await page.locator('.bidder').count(), 4);
+await page.getByRole('button', { name: /吆喝/ }).tap();
+await page.waitForFunction(() => /三|二|一/.test(document.getElementById('count321').textContent), null, { timeout: 40000 }); await shot('6c-count');
+await page.waitForFunction(() => document.getElementById('count321').textContent === '成交！', null, { timeout: 40000 }); await page.waitForTimeout(150); await shot('6d-sold');
+const total = +(await page.locator('.bid b').textContent()).match(/\d+/)[0];
+await stage('shape'); s = await saved(); assert.equal(s.fame, total, '连点只能卖一次'); assert.equal(s.sold, 1);
+assert.ok(s.deeds.includes('open')); assert.ok(s.money >= total + 20); assert.equal(s.orders.length, 3);
+await page.waitForTimeout(300); await shot('6e-after');
 
-await page.reload(); await page.waitForTimeout(800); assert.equal((await saved()).money, total);
+await page.reload(); await page.waitForTimeout(800); assert.equal((await saved()).fame, total);
+} else if (part === '3') {
+const seed = extra => page.evaluate(async extra => {
+  const { ITEMS } = await import('./catalog.js'), { FORMS } = await import('./forms.js'), { newGame } = await import('./rules.js');
+  const f = id => FORMS.find(f => f.id === id).shape, k = (color, pattern, a, b) => ({ color, pattern, a, b });
+  const s = { ...newGame(), money: 900, sold: 12, fame: 1300, owned: ITEMS.map(i => i.id), orderNo: 3, deeds: ['open', 'sold10', 'form1', 'form5', 'mat10', 'mat25', 'matAll', 'keep1', 'order1', 'order10', 'star5'],
+    orders: [{ id: 1, guest: '画师', form: 'mei', color: 'cobalt', pattern: 'scroll', pay: 300 }, { id: 2, guest: '药铺伙计', form: 'gourd', color: 'jun', pattern: null, pay: 280 }, { id: 3, guest: '隔壁阿婆', form: 'bowl', color: 'celadon', pattern: 'fish', pay: 90 }],
+    forms: { mei: .93, bowl: .88 },
+    shelf: [['mei', 'white', [k('cobalt', 'scroll', .4, .75), k('cobalt', 'lotus', 0, .2)]], ['gourd', 'dark', [k('jun', null, 0, 1)]], ['yuhu', 'jade', [k('ice', null, 0, 1), k('gold', 'swallow', .2, .45)]], ['bowl', 'red', [k('snow', null, .1, 1), k('peacock', 'fish', .4, .75)]]].map(([id, clay, strokes], i) => ({ id: i + 1, clay, strokes, shape: f(id) })) };
+  s.shape = f('mei'); Object.assign(s, extra); localStorage.setItem('pottery-save', JSON.stringify(s));
+}, extra);
+const again = async () => { await page.reload(); await page.waitForTimeout(900); };
+await seed({ stage: 'shape' }); await again();
+await press('订单'); await page.waitForTimeout(300); await shot('10-orders');
+await page.locator('.card .main').first().tap(); await page.waitForTimeout(300); await shot('11-guide');
+assert.match(await page.locator('#hint').textContent(), /照红线捏梅瓶：100 分像/);
+s = await saved(); assert.equal(s.active, 1);
+await seed({ stage: 'sell', active: 1, strokes: [{ color: 'cobalt', pattern: 'scroll', a: .4, b: .75 }] }); await again(); await shot('12-review');
+await press(/交货 540 文/); await stage('shape'); s = await saved(); assert.equal(s.stats.orders, 1); assert.equal(s.fame, 1840); assert.equal(s.orders.length, 3);
+await seed({ stage: 'sell', strokes: [{ color: 'night', pattern: null, a: 0, b: 1 }] }); await again();
+await page.locator('#panel .keep').tap(); await stage('shape'); assert.equal((await saved()).shelf.length, 5);
+await page.waitForTimeout(600); await page.locator('#openShelf').tap(); await page.waitForTimeout(3500); await shot('13-shelf');
+assert.equal(await page.locator('.pot canvas').count(), 5);
+await press('器型图鉴'); await page.waitForTimeout(200); await shot('14-forms');
+await press('成就'); await page.waitForTimeout(200); await shot('15-deeds');
+await press('作品'); await page.locator('.pot').nth(3).tap(); await page.waitForTimeout(500); await shot('16-view');
+await press('送去拍卖'); await press('快些落槌'); await page.waitForFunction(() => JSON.parse(localStorage.getItem('pottery-save')).shelf.length === 4, null, { timeout: 30000 });
+await stage('shape');
+// 花纹和釉面样张
+await page.evaluate(async () => { const { ITEMS } = await import('./catalog.js'), { PATTERNS, band, glaze } = await import('./paint-texture.js');
+  const c = document.createElement('canvas'); c.width = 824; c.height = 1700; c.style.cssText = 'position:fixed;inset:0;width:412px;height:850px;z-index:99'; document.body.append(c); const x = c.getContext('2d'); x.fillStyle = '#f4f3ee'; x.fillRect(0, 0, 824, 1700);
+  Object.keys(PATTERNS).forEach((id, i) => band(x, id, '#1d3f94', 0, i * 66 + 4, 824, 58, Math.round(824 / 58 / PATTERNS[id].w)));
+  ITEMS.filter(i => i.fx).forEach((it, i) => { x.fillStyle = glaze(it); x.fillRect(i % 4 * 206, 1262 + (i >> 2) * 216, 200, 210); }); });
+await shot('17-samples');
 } else {
 await page.evaluate(() => { const s = { money: 100 }; localStorage.setItem('pottery-save', JSON.stringify(s)); });
 await page.reload(); await page.waitForTimeout(800); await press('材料铺'); await page.waitForTimeout(400); await shot('7-shop');
@@ -121,5 +162,5 @@ assert.equal(await p2.evaluate(() => JSON.parse(window.writes.at(-1).state).mone
 
 }
 assert.deepEqual(errors, []);
-console.log(`第 ${part} 半走完，全部符合预期`);
+console.log(`第 ${part} 段走完，全部符合预期`);
 await browser.close(); server.close();

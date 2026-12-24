@@ -4,6 +4,6 @@
   "type": "module",
   "scripts": {
     "test": "node --test tests/rules.test.mjs",
-    "play": "node tests/play.mjs 1 && node tests/play.mjs 2"
+    "play": "node tests/play.mjs 1 && node tests/play.mjs 2 && node tests/play.mjs 3"
   }
 }

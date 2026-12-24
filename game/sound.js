@@ -41,5 +41,10 @@ export const sound = {
   door: safe(() => { puff(120, 0, .35, 1.2); tone(70, 0, .3, .5); }),
   fire: safe(sec => { for (let t = 0; t < sec; t += .05 + Math.random() * .12) puff(300 + Math.random() * 1500, t, .06 + Math.random() * .2, .12 + Math.random() * .2); }),
   ring: safe(() => { for (const [f, v] of [[1046, .22], [2093, .09], [3310, .05]]) tone(f, 0, 1.6, v); }),
+  bid: safe(() => { tone(620 + Math.random() * 160, 0, .12, .16, 'triangle'); puff(900, 0, .08, .1); }),
+  knock: safe(() => { puff(420, 0, .07, .5); tone(210, 0, .09, .25); }),
+  gavel: safe(() => { for (const t of [0, .16]) { puff(300, t, .14, 1.4); tone(135, t, .2, .7); } for (let i = 0; i < 9; i++) puff(1500 + Math.random() * 1500, .35 + Math.random() * .7, .04, .16); }),
+  shout: safe(good => { if (good) { tone(784, 0, .16, .18, 'triangle'); tone(1175, .1, .3, .2, 'triangle'); } else tone(196, 0, .25, .2, 'triangle'); }),
+  fame: safe(() => { [523, 659, 784, 1046].forEach((f, i) => tone(f, i * .11, .7, .16, 'triangle')); }),
   coins: safe(() => { for (let i = 0; i < 6; i++) tone(1900 + Math.random() * 1500, i * .07, .22, .11, 'triangle'); }),
 };

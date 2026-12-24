@@ -1,11 +1,14 @@
 // 游戏规则：只算数，不碰画面。
 import { ITEMS, byId } from './catalog.js';
+import { formById, recognize } from './forms.js';
+import { newTrend, fillOrders, judge, TREND_BONUS, TREND_LASTS } from './progress.js';
 
 export const RINGS = 64;
 export const R_MIN = .16, R_MAX = 1.15, H_MIN = .7, H_MAX = 3, STEP_MAX = .09;
 export const PRICE_MIN = 10;
 const REACH = .3; // 手指影响的上下范围
 const ROWS = 200;
+export const SHELF_MAX = 60;
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const num = (v, d = 0) => Number.isFinite(v) ? v : d;
@@ -95,23 +98,35 @@ export function shapeScore({ r, h }) {
   return clamp(.5 * Math.min(1, sweep / 1.4) + .3 * Math.min(1, turns / 3) + .2 * clamp((h - 1.3) / 1.2, 0, 1), 0, 1);
 }
 
-export function price({ shape, strokes, clay }) {
+// trend：买家眼下喜欢的材料，用上了能多卖
+export function price({ shape, strokes, clay, trend }) {
   const seen = visible(strokes);
   const colors = Object.keys(seen.colors).filter(k => seen.colors[k] >= .02);
   const patterns = Object.keys(seen.patterns).filter(k => seen.patterns[k] >= .02);
   const form = Math.round(40 * shapeScore(shape));
   const decor = Math.round(12 * seen.covered + 3 * Math.min(4, colors.length) + 4 * Math.min(4, patterns.length));
-  const stuff = Math.round([clay, ...colors, ...patterns].reduce((s, id) => s + byId[id].cost, 0) * .14);
+  // 只算最贵的几样，堆满所有颜色并不会更值钱
+  const best = (ids, n) => ids.map(id => byId[id].cost).sort((a, b) => b - a).slice(0, n).reduce((a, b) => a + b, 0);
+  const stuff = Math.round((byId[clay].cost + best(colors, 4) + best(patterns, 3)) * .11);
   const parts = [{ name: '造型', value: form }, { name: '装饰', value: decor }, { name: '材料', value: stuff }];
-  const sum = form + decor + stuff;
-  if (sum < PRICE_MIN) parts.push({ name: '保底', value: PRICE_MIN - sum });
-  return { parts, total: Math.max(PRICE_MIN, sum) };
+  const sum = form + decor + stuff, known = recognize(shape);
+  if (known) parts.push({ name: known.form.name, value: Math.max(5, Math.round(sum * .25)) });
+  const liked = (trend?.ids || []).filter(id => seen.colors[id] >= .05 || seen.patterns[id] >= .05).length;
+  if (liked) parts.push({ name: '合行情', value: Math.max(2, Math.round(sum * TREND_BONUS * liked)) });
+  const all = parts.reduce((a, p) => a + p.value, 0);
+  if (all < PRICE_MIN) parts.push({ name: '保底', value: PRICE_MIN - all });
+  return { parts, total: Math.max(PRICE_MIN, all) };
 }
 
-export const newGame = () => ({
-  v: 1, at: 0, money: 0, sold: 0, owned: ITEMS.filter(i => !i.cost).map(i => i.id),
-  clay: 'plain', stage: 'shape', shape: newLump(), strokes: [],
-});
+export function newGame() {
+  const owned = ITEMS.filter(i => !i.cost).map(i => i.id);
+  return {
+    v: 2, at: 0, money: 0, sold: 0, fame: 0, owned,
+    clay: 'plain', stage: 'shape', shape: newLump(), strokes: [], shelf: [],
+    trend: { ids: ['cobalt', 'lines'], left: TREND_LASTS }, orders: [], orderNo: 0, active: null, guide: null,
+    forms: {}, deeds: [], stats: { orders: 0, stars: 0, shout: 0, best: 0 },
+  };
+}
 
 export function buy(state, id) {
   const it = byId[id];
@@ -119,11 +134,57 @@ export function buy(state, id) {
   return { ...state, money: state.money - it.cost, owned: [...state.owned, id] };
 }
 
-export function sell(state) {
-  if (state.stage !== 'sell') return null;
-  const { total } = price(state);
-  return { total, state: { ...state, money: state.money + total, sold: state.sold + 1, stage: 'shape', shape: newLump(), strokes: [] } };
+const fresh = state => ({ ...state, stage: 'shape', shape: newLump(), strokes: [], guide: state.orders.find(o => o.id === state.active)?.form ?? null });
+
+// 进窑：认出经典器型就记进图鉴。found 是第一次做出的器型
+export function fire(state) {
+  const hit = recognize(state.shape), next = { ...state, stage: 'paint', strokes: [] };
+  if (!hit) return { state: next, hit: null, found: false };
+  const { id } = hit.form, old = state.forms[id] || 0;
+  return { state: { ...next, forms: { ...state.forms, [id]: Math.max(old, hit.score) } }, hit, found: !old };
 }
+
+// 卖出后的公共结算：得钱、长名气、行情往前走、补订单
+function earn(state, total, rnd) {
+  const left = state.trend.left - 1;
+  return fillOrders({
+    ...state, money: state.money + total, fame: state.fame + total, sold: state.sold + 1,
+    trend: left > 0 ? { ...state.trend, left } : newTrend(state.owned, rnd),
+  }, rnd);
+}
+// 落槌成交。total 是拍卖得出的价钱
+export function sell(state, total, hits = 0, rnd = Math.random) {
+  if (state.stage !== 'sell' || !(Number.isSafeInteger(total) && total > 0)) return null;
+  const stats = { ...state.stats, best: Math.max(state.stats.best, total), shout: state.stats.shout + (hits >= 3 ? 1 : 0) };
+  return earn(fresh({ ...state, stats }), total, rnd);
+}
+export function deliver(state, rnd = Math.random) {
+  const order = state.orders.find(o => o.id === state.active);
+  if (state.stage !== 'sell' || !order) return null;
+  const r = judge(order, state, visible(state.strokes));
+  if (!r.stars) return null;
+  const stats = { ...state.stats, orders: state.stats.orders + 1, stars: state.stats.stars + (r.stars === 3 ? 1 : 0) };
+  return { ...r, state: earn(fresh({ ...state, stats, active: null, orders: state.orders.filter(o => o !== order) }), r.pay, rnd) };
+}
+export const review = state => { const o = state.orders.find(o => o.id === state.active); return o ? { order: o, ...judge(o, state, visible(state.strokes)) } : null; };
+export const takeOrder = (state, id) => { const o = state.orders.find(o => o.id === id); return o ? { ...state, active: state.active === id ? null : id, guide: state.active === id ? null : o.form } : null; };
+export const dropOrder = (state, id, rnd = Math.random) => fillOrders({ ...state, active: state.active === id ? null : state.active, guide: state.active === id ? null : state.guide, orders: state.orders.filter(o => o.id !== id) }, rnd);
+
+// 收藏：把做好的作品摆上架子，工作台换一团新泥
+export function keep(state) {
+  if (state.stage !== 'sell' || state.shelf.length >= SHELF_MAX) return null;
+  const id = Math.max(0, ...state.shelf.map(p => p.id)) + 1;
+  return { ...fresh(state), shelf: [...state.shelf, { id, clay: state.clay, shape: state.shape, strokes: state.strokes }] };
+}
+export function sellKept(state, id, total, hits = 0, rnd = Math.random) {
+  const pot = state.shelf.find(p => p.id === id);
+  if (!pot || !(Number.isSafeInteger(total) && total > 0)) return null;
+  const stats = { ...state.stats, best: Math.max(state.stats.best, total), shout: state.stats.shout + (hits >= 3 ? 1 : 0) };
+  return earn({ ...state, stats, shelf: state.shelf.filter(p => p !== pot) }, total, rnd);
+}
+
+// 存档里的小数只留四位，省地方
+export const pack = state => JSON.stringify(state, (k, v) => typeof v === 'number' ? Math.round(v * 1e4) / 1e4 : v);
 
 // 读存档：每一项单独检查，坏的用默认值
 export function load(raw) {
@@ -136,13 +197,35 @@ export function load(raw) {
   if (Array.isArray(s.owned)) g.owned = [...new Set([...g.owned, ...s.owned.filter(id => typeof id === 'string' && Object.hasOwn(byId, id))])];
   const has = (id, kind) => g.owned.includes(id) && byId[id].kind === kind;
   if (has(s.clay, 'clay')) g.clay = s.clay;
-  const sh = s.shape;
-  if (Array.isArray(sh?.r) && sh.r.length === RINGS && sh.r.every((v, i) => v >= R_MIN && v <= R_MAX && (!i || Math.abs(v - sh.r[i - 1]) <= STEP_MAX + 1e-9)) && sh.h >= H_MIN && sh.h <= H_MAX) {
-    g.shape = { r: sh.r.slice(), h: sh.h };
+  const readShape = sh => Array.isArray(sh?.r) && sh.r.length === RINGS
+    && sh.r.every((v, i) => v >= R_MIN && v <= R_MAX && (!i || Math.abs(v - sh.r[i - 1]) <= STEP_MAX + 2e-4)) && sh.h >= H_MIN && sh.h <= H_MAX
+    ? { r: sh.r.slice(), h: sh.h } : null;
+  const readStrokes = l => !Array.isArray(l) ? [] : l
+    .filter(k => k && has(k.color, 'color') && (k.pattern === null || has(k.pattern, 'pattern')) && k.a >= 0 && k.b <= 1 && k.a < k.b)
+    .map(({ color, pattern, a, b }) => ({ color, pattern, a, b }));
+  const shape = readShape(s.shape);
+  if (shape) {
+    g.shape = shape;
     if (['shape', 'paint', 'sell'].includes(s.stage)) g.stage = s.stage;
-    if (g.stage !== 'shape' && Array.isArray(s.strokes)) g.strokes = s.strokes
-      .filter(k => k && has(k.color, 'color') && (k.pattern === null || has(k.pattern, 'pattern')) && k.a >= 0 && k.b <= 1 && k.a < k.b)
-      .map(({ color, pattern, a, b }) => ({ color, pattern, a, b }));
+    if (g.stage !== 'shape') g.strokes = readStrokes(s.strokes);
   }
-  return g;
+  if (Array.isArray(s.shelf)) for (const p of s.shelf.slice(0, SHELF_MAX)) {
+    const sh = readShape(p?.shape);
+    if (sh && count(p.id) && has(p.clay, 'clay') && !g.shelf.some(q => q.id === p.id)) g.shelf.push({ id: p.id, clay: p.clay, shape: sh, strokes: readStrokes(p.strokes) });
+  }
+  // 旧存档没有名气，用卖过的件数估一个
+  g.fame = 'fame' in s ? count(s.fame) : g.sold * 40;
+  if (s.trend && Array.isArray(s.trend.ids) && s.trend.ids.length === 2 && has(s.trend.ids[0], 'color') && has(s.trend.ids[1], 'pattern') && s.trend.left >= 1 && s.trend.left <= TREND_LASTS) g.trend = { ids: [...s.trend.ids], left: count(s.trend.left) || 1 };
+  g.orderNo = count(s.orderNo);
+  if (Array.isArray(s.orders)) for (const o of s.orders.slice(0, 3)) {
+    if (o && count(o.id) && count(o.pay) && typeof o.guest === 'string' && Object.hasOwn(formById, o.form) && has(o.color, 'color') && (o.pattern === null || has(o.pattern, 'pattern')) && !g.orders.some(q => q.id === o.id || q.form === o.form))
+      g.orders.push({ id: o.id, guest: o.guest.slice(0, 12), form: o.form, color: o.color, pattern: o.pattern, pay: o.pay });
+  }
+  if (g.orders.some(o => o.id === s.active)) g.active = s.active;
+  if (typeof s.guide === 'string' && Object.hasOwn(formById, s.guide)) g.guide = s.guide;
+  if (s.forms && typeof s.forms === 'object') for (const id in s.forms) if (Object.hasOwn(formById, id) && s.forms[id] > 0 && s.forms[id] <= 1) g.forms[id] = s.forms[id];
+  if (Array.isArray(s.deeds)) g.deeds = [...new Set(s.deeds.filter(d => typeof d === 'string'))].slice(0, 100);
+  for (const k in g.stats) g.stats[k] = count(s.stats?.[k]);
+  // 已经卖过东西的才有订单；第一件先自由做
+  return g.sold ? fillOrders(g) : g;
 }

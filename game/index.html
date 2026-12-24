@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>小陶坊</title>
-<meta name="claude:search" content="A pottery game in Chinese for phones. Shape wet clay on a spinning wheel with a finger, fire it in a kiln, paint coloured bands and patterns, sell the pot, then buy new clays, glazes and patterns. 3D pot in a warm Chinese workshop with a round window onto a bamboo garden, with soft zither and flute music, with porcelain and cobalt-blue controls.">
+<meta name="claude:search" content="A pottery game in Chinese for phones. Shape wet clay on a spinning wheel with a finger, fire it in a kiln, paint coloured bands and patterns, sell the pot at a live auction with a gavel countdown, fill customer orders, collect classic vase shapes, climb ranks, then buy new clays, glazes and patterns. 3D pot in a warm Chinese workshop with a round window onto a bamboo garden, with soft zither and flute music, with porcelain and cobalt-blue controls.">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <meta name="theme-color" content="#ecd9ae">
 <link rel="stylesheet" href="style.css">
@@ -18,19 +18,43 @@
     <button id="mute" type="button" aria-label="关闭声音"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 9v6h4l6 5V4L7 9z"/><path class="waves" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M16.5 8.5a5 5 0 0 1 0 7M19 5.5a9 9 0 0 1 0 13"/></svg></button>
     <button id="openShop" type="button">材料铺</button>
   </header>
+  <div class="bar">
+    <button id="rank" type="button"><b id="rankName">学徒</b><span><i id="rankBar"></i></span></button>
+    <button id="openOrders" type="button" hidden>订单</button>
+    <button id="openShelf" type="button">收藏</button>
+  </div>
   <ol id="steps"><li>捏坯</li><li>烧制</li><li>上色</li><li>出售</li></ol>
   <main>
     <canvas id="scene" aria-label="转盘上的泥坯，用手指拖动来捏形"></canvas>
     <p id="hint"></p>
+    <div id="hall" hidden>
+      <svg id="gavel" viewBox="0 0 120 120" aria-hidden="true"><path fill="#4a2a1c" d="M14 100h64v12H14z"/><path fill="#6d412b" d="M20 92h52v9H20z"/><g class="arm"><path stroke="#a8693e" stroke-width="8" stroke-linecap="round" d="M52 72 110 40"/><g transform="rotate(-29 50 73)"><rect x="34" y="50" width="32" height="44" rx="5" fill="#8a4e2f"/><path fill="#e0a83a" d="M34 57h32v5H34zM34 82h32v5H34z"/></g></g></svg>
+      <b id="count321"></b>
+      <div id="crowd"></div>
+    </div>
     <output id="pop"></output>
     <div id="kiln" aria-hidden="true"><i></i><i></i><b></b></div>
     <p id="broken" hidden>这台设备打不开三维画面。换一个浏览器再试试。</p>
   </main>
+  <div id="toast" role="status"></div>
   <section id="panel" aria-label="工具"></section>
 </div>
 <dialog id="shop" aria-labelledby="shopTitle">
   <div class="top"><h2 id="shopTitle">材料铺</h2><span id="purse"></span><button id="closeShop" type="button" class="plain">回去做陶</button></div>
+  <div id="tabs" role="group" aria-label="材料种类"></div>
   <div id="goods"></div>
+</dialog>
+<dialog id="shelf" aria-labelledby="shelfTitle">
+  <div class="top"><h2 id="shelfTitle">收藏架</h2><span id="count"></span><button id="closeShelf" type="button" class="plain">回去做陶</button></div>
+  <div id="pages" role="group" aria-label="分类"></div>
+  <p id="empty">架子还空着。上完色点“拿去卖”，再点“收藏”，作品就会摆到这里。</p>
+  <div id="pots"></div>
+  <div id="forms"></div>
+  <div id="deeds"></div>
+</dialog>
+<dialog id="orders" aria-labelledby="ordersTitle">
+  <div class="top"><h2 id="ordersTitle">客人订单</h2><button id="closeOrders" type="button" class="plain">回去做陶</button></div>
+  <div id="cards"></div>
 </dialog>
 <script type="module" src="main.js"></script>
 </body>
