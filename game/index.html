@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>小陶坊</title>
+<meta name="claude:search" content="A pottery game in Chinese for phones. Shape wet clay on a spinning wheel with a finger, fire it in a kiln, paint coloured bands and patterns, sell the pot, then buy new clays, glazes and patterns. 3D pot in a green-walled workshop with porcelain and cobalt-blue controls.">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<meta name="theme-color" content="#8fb3a6">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="game">
+  <header>
+    <p class="purse"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22Zm-3.5 7.5h7v7h-7z"/></svg><b id="money">0</b><span>文</span></p>
+    <button id="mute" type="button" aria-label="关闭声音"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 9v6h4l6 5V4L7 9z"/><path class="waves" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M16.5 8.5a5 5 0 0 1 0 7M19 5.5a9 9 0 0 1 0 13"/></svg></button>
+    <button id="openShop" type="button">材料铺</button>
+  </header>
+  <ol id="steps"><li>捏坯</li><li>烧制</li><li>上色</li><li>出售</li></ol>
+  <main>
+    <svg class="shop-wall" viewBox="0 0 400 560" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
+      <defs><linearGradient id="day" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f2faf6"/><stop offset="1" stop-color="#cfe4dc"/></linearGradient></defs>
+      <path d="M150 60 400 250V560H190L40 230Z" fill="#fff" opacity=".13"/>
+      <g transform="translate(22 34)"><rect width="128" height="176" rx="3" fill="url(#day)"/><path d="M0 176c22-38 42-20 58-46 18-28 44-14 70-44v90Z" fill="#a9c9bb"/><g fill="none" stroke="#5a3a2d" stroke-width="5"><rect width="128" height="176" rx="3" stroke-width="9"/><path d="M42 0v176M86 0v176M0 44h128M0 132h128M42 66h44v44H42z"/></g></g>
+      <g><path d="M262 178h138v9H262z" fill="#5a3a2d"/><g fill="#e6efeb"><path d="M284 178c-13-14-12-34 0-42-2-8-3-12-6-16h24c-3 4-4 8-6 16 12 8 13 28 0 42Z"/><path d="M326 178c-9-4-13-14-13-24h42c0 10-4 20-13 24Z"/><path d="M368 178c-8-20-4-46 6-54v-24h12v24c10 8 14 34 6 54Z"/></g><g fill="none" stroke="#2b4c97" stroke-width="3"><path d="M276 150h29M276 157h29M315 160h38M366 146h30M367 153h30"/></g></g>
+    </svg>
+    <canvas id="scene" aria-label="转盘上的泥坯，用手指拖动来捏形"></canvas>
+    <p id="hint"></p>
+    <output id="pop"></output>
+    <div id="kiln" aria-hidden="true"><i></i><i></i><b></b></div>
+    <p id="broken" hidden>这台设备打不开三维画面。换一个浏览器再试试。</p>
+  </main>
+  <section id="panel" aria-label="工具"></section>
+</div>
+<dialog id="shop" aria-labelledby="shopTitle">
+  <div class="top"><h2 id="shopTitle">材料铺</h2><span id="purse"></span><button id="closeShop" type="button" class="plain">回去做陶</button></div>
+  <div id="goods"></div>
+</dialog>
+<script type="module" src="main.js"></script>
+</body>
+</html>
