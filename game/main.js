@@ -1,3 +1,4 @@
+import './compat.js';
 import * as R from './rules.js';
 import { ITEMS, byId } from './catalog.js';
 import { PATTERNS, band, glaze } from './paint-texture.js';

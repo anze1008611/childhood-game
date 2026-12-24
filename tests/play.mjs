@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 
-const root = path.resolve(import.meta.dirname, '../game'), part = process.argv[2] || '1', shots = process.argv[3];
+const root = path.resolve(process.env.GAME || path.join(import.meta.dirname, '../game')), part = process.argv[2] || '1', shots = process.argv[3];
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2' };
 const server = http.createServer(async (q, r) => {
   const f = path.join(root, q.url === '/' ? 'index.html' : path.normalize(q.url.split('?')[0]));

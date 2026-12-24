@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">小陶坊</string>
+    <string name="too_old">手机的“Android System WebView”版本太旧，打不开小陶坊。\n\n请到应用商店更新它，再重新打开。</string>
+    <color name="wall">#ECD9AE</color>
+    <style name="Game" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/wall</item>
+        <item name="android:statusBarColor">@color/wall</item>
+        <item name="android:navigationBarColor">#F7FAF9</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>
